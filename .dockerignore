@@ -1,0 +1,6 @@
+__pycache__
+.venv
+.git
+chroma_db
+tests
+.env

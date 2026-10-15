@@ -1,0 +1,9 @@
+chromadb>=1.0,<2
+pypdf>=5.9,<7
+scikit-learn>=1.6,<2
+numpy>=2.1,<3
+streamlit>=1.41,<2
+requests>=2.32,<3
+# --- optional LLM providers (uncomment the one you need) ---
+# openai>=1.59
+# anthropic>=0.42
