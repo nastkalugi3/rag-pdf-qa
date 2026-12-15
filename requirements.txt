@@ -4,6 +4,11 @@ scikit-learn>=1.6,<2
 numpy>=2.1,<3
 streamlit>=1.41,<2
 requests>=2.32,<3
+# word search for SEARCH_MODE=hybrid
+rank-bm25>=0.2.2,<0.3
+snowballstemmer>=3.0,<4
+# model download for EMBED_PROVIDER=e5 (onnxruntime and tokenizers come with chromadb)
+huggingface_hub>=1.0,<3
 # --- optional LLM providers (uncomment the one you need) ---
 # openai>=1.59
 # anthropic>=0.42

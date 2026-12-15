@@ -17,7 +17,8 @@ class RAGPipeline:
     def __init__(self, cfg=default_config):
         """Build the store and the LLM from a Config (the module-level one by default)."""
         self.cfg = cfg
-        self.store = VectorStore(get_embedder(cfg), cfg.persist_dir)
+        self.store = VectorStore(get_embedder(cfg), cfg.persist_dir,
+                                 search_mode=cfg.search_mode)
         self.llm = get_llm(cfg)
 
     def ingest(self, path: str, source: str | None = None) -> int:

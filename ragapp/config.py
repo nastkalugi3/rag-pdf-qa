@@ -11,8 +11,10 @@ from dataclasses import dataclass
 class Config:
     """Settings of the pipeline; defaults come from environment variables at import time."""
 
-    # Embeddings: 'local' (offline, no key) or 'openai' (needs OPENAI_API_KEY)
+    # Embeddings: 'local' (offline, no key), 'e5' (free neural model, downloaded once) or 'openai' (needs OPENAI_API_KEY)
     embed_provider: str = os.getenv("EMBED_PROVIDER", "local")
+    # Search: 'vector' or 'hybrid' (vector + BM25 word search)
+    search_mode: str = os.getenv("SEARCH_MODE", "vector")
     # Answer generation: 'stub' (offline) | 'openai' | 'anthropic' | 'ollama'
     llm_provider: str = os.getenv("LLM_PROVIDER", "stub")
     openai_api_key: str | None = os.getenv("OPENAI_API_KEY")
