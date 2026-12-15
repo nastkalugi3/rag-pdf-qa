@@ -16,14 +16,24 @@ can be swapped through environment variables.
 
 ## Results
 
-This is a pipeline, not a trained model, so there is no accuracy figure. What I checked:
+Retrieval was measured on 60 questions about 10 lessons in Russian (269 chunks). Variants were compared on dev (31 questions);
+the table shows the held-out test part (29 questions). hit@k is the share of questions whose answer passage is in the top k.
 
-- 11 offline tests pass (chunking, deterministic embeddings, retrieval on a text file, end-to-end on `sample/sample.pdf`, error on unsupported format, re-ingest without duplicates, empty index, Anthropic provider against a mocked client).
-- The offline CLI example below returns the right passage for the sample PDF.
-- I did not measure retrieval quality (recall@k, answer accuracy) on a labelled question set, and I did not run the OpenAI, Anthropic or Ollama providers against real services, since that needs keys or a local model. The Anthropic path is covered by a test with a fake client.
+| Variant | hit@1 | hit@4 | 95% CI, hit@4 | MRR |
+|---|---|---|---|---|
+| Before: hashing, old chunker | 0.17 | 0.34 (10/29) | 0.17–0.52 | 0.28 |
+| BM25 + stemming | 0.52 | 0.76 (22/29) | 0.59–0.90 | 0.63 |
+| **`EMBED_PROVIDER=e5 SEARCH_MODE=hybrid`** | **0.62** | **0.86 (25/29)** | 0.72–0.97 | **0.74** |
 
-The offline mode uses a hashing vectorizer, which matches words rather than meaning. It is for tests and demos.
-For real use, switch to OpenAI embeddings and a real LLM.
+- Hybrid beats the original setup by 0.52 in hit@4 (95% CI 0.34–0.69).
+- Its advantage over BM25 alone is not proven for hit@4: +0.10 (95% CI −0.03–0.24). A larger sample is needed.
+- A similarity threshold is a weak filter for questions without an answer: test AUC 0.70, 4 of 7 refused.
+- Questions and labels were drafted with AI and have not been reviewed by a person yet. Method and error analysis (in Russian): [eval/README.md](eval/README.md).
+- The quality of generated answers was not measured. The OpenAI, Anthropic and Ollama providers were not run against real services; the Anthropic path is covered by a test with a fake client.
+- 20 offline tests pass.
+
+The default is the offline hashing vectorizer, which matches words rather than meaning. It is for tests and demos.
+For real use, switch on `e5` and `hybrid` (free, no keys) and a real LLM.
 
 ## Stack
 
@@ -45,7 +55,8 @@ Providers are chosen with environment variables:
 
 | Setting | Values | Default |
 |---|---|---|
-| `EMBED_PROVIDER` | `local` (hashing, offline), `openai` | `local` |
+| `EMBED_PROVIDER` | `local` (hashing, offline), `e5` (neural model, free), `openai` | `local` |
+| `SEARCH_MODE` | `vector`, `hybrid` (vector + BM25) | `vector` |
 | `LLM_PROVIDER` | `stub` (offline), `openai`, `anthropic`, `ollama` | `stub` |
 
 Other settings (chunk size, overlap, top-k, model names) are listed in `.env.example` and `ragapp/config.py`.
@@ -127,7 +138,8 @@ rag-pdf-qa/
 │   └── pipeline.py     # ingest() and ask()
 ├── cli.py              # ingest / ask from the terminal
 ├── app.py              # Streamlit demo
-├── tests/test_rag.py   # offline tests
+├── tests/              # offline tests
+├── eval/               # question set and retrieval evaluation
 ├── .github/workflows/ci.yml  # pytest and docker build
 ├── sample/             # sample.pdf and the script that makes it
 ├── Dockerfile
@@ -138,16 +150,15 @@ rag-pdf-qa/
 
 ## Limitations and next steps
 
-- Offline embeddings are lexical. Quality questions need a real embedding model, ideally one that handles several languages.
-- No evaluation set yet. A small labelled set of questions with expected passages would let me measure recall@k and compare chunk sizes.
+- Default embeddings are lexical. For good search, set `EMBED_PROVIDER=e5 SEARCH_MODE=hybrid`.
 - Chunks are identified by a hash of source name and text, and re-ingesting a source replaces its old chunks. The source is the file name, so two different files with the same name overwrite each other.
 - Chunking is by characters, not by tokens, headings or pages, and page numbers are not stored in the metadata.
 - Scanned PDFs without a text layer give no text (no OCR).
-- No reranking, no hybrid (keyword + vector) search, no streaming of answers.
+- Hybrid search reads every chunk in the index, which suits a small number of documents.
+- No reranking, no streaming of answers.
 - The OpenAI, Anthropic and Ollama code paths were not run against real services; only the Anthropic one is tested, with a fake client.
 - No protection against prompt injection: text inside an uploaded document goes to the LLM as is and can try to override the instructions.
 - No limit on file size: a very large upload is read into memory and indexed whole.
-- Retrieval quality has not been measured (see the evaluation set point above).
 
 ## License
 

@@ -5,7 +5,10 @@ import hashlib
 from typing import List
 
 import chromadb
+import numpy as np
 from chromadb.config import Settings
+
+from .lexical import bm25_scores, fuse
 
 
 def _chunk_id(source: str, text: str) -> str:
@@ -16,9 +19,13 @@ def _chunk_id(source: str, text: str) -> str:
 class VectorStore:
     """Persistent cosine-similarity index of text chunks, backed by a ChromaDB collection."""
 
-    def __init__(self, embedder, persist_dir: str = "./chroma_db", collection: str = "docs"):
+    def __init__(self, embedder, persist_dir: str = "./chroma_db", collection: str = "docs",
+                 search_mode: str = "vector"):
         """Open (or create) the collection in persist_dir; embedder must have embed(list[str])."""
+        if search_mode not in {"vector", "hybrid"}:
+            raise ValueError(f"Unknown search mode: {search_mode}")
         self.embedder = embedder
+        self.search_mode = search_mode
         self._client = chromadb.PersistentClient(
             path=persist_dir, settings=Settings(anonymized_telemetry=False)
         )
@@ -57,13 +64,33 @@ class VectorStore:
         """Return up to top_k closest chunks as dicts with text, meta and cosine distance."""
         if self._col.count() == 0:
             return []
-        q_emb = self.embedder.embed([question])[0]
+        # some models (E5) encode questions differently from documents
+        embed_query = getattr(self.embedder, "embed_query", None)
+        q_emb = embed_query(question) if embed_query else self.embedder.embed([question])[0]
+        if self.search_mode == "hybrid":
+            return self._query_hybrid(question, q_emb, top_k)
         res = self._col.query(query_embeddings=[q_emb], n_results=top_k)
         docs = res.get("documents", [[]])[0]
         metas = res.get("metadatas", [[]])[0]
         dists = res.get("distances", [[]])[0]
         return [{"text": d, "meta": m, "distance": dist}
                 for d, m, dist in zip(docs, metas, dists)]
+
+    def _query_hybrid(self, question: str, q_emb: List[float], top_k: int) -> List[dict]:
+        """Rank all chunks by vector and by words and merge both rankings.
+
+        Reads the whole collection, which is fine for a few documents (thousands of chunks).
+        `distance` stays the cosine distance, so `score` in answers keeps its meaning.
+        """
+        data = self._col.get(include=["documents", "metadatas", "embeddings"])
+        vectors, query = np.asarray(data["embeddings"]), np.asarray(q_emb)
+        norms = np.linalg.norm(vectors, axis=1) * np.linalg.norm(query)
+        # a hashing vector of a text without known words is zero: avoid dividing by it
+        cosine = (vectors @ query) / np.where(norms == 0, 1, norms)
+        merged = fuse(cosine[None, :], bm25_scores(data["documents"], [question]))[0]
+        order = np.argsort(-merged, kind="stable")[:top_k]
+        return [{"text": data["documents"][i], "meta": data["metadatas"][i],
+                 "distance": float(1 - cosine[i])} for i in order]
 
     def count(self) -> int:
         """Number of chunks in the index."""

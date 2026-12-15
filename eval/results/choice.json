@@ -1,0 +1,6 @@
+{
+  "retriever": "hybrid",
+  "chunker": "fixed",
+  "size": 800,
+  "overlap": 120
+}
