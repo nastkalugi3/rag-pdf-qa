@@ -138,7 +138,8 @@ rag-pdf-qa/
 │   └── pipeline.py     # ingest() and ask()
 ├── cli.py              # ingest / ask from the terminal
 ├── app.py              # Streamlit demo
-├── tests/test_rag.py   # offline tests
+├── tests/              # offline tests
+├── eval/               # question set and retrieval evaluation
 ├── .github/workflows/ci.yml  # pytest and docker build
 ├── sample/             # sample.pdf and the script that makes it
 ├── Dockerfile
@@ -149,11 +150,12 @@ rag-pdf-qa/
 
 ## Limitations and next steps
 
-- Offline embeddings are lexical. Quality questions need a real embedding model, ideally one that handles several languages.
+- Default embeddings are lexical. For good search, set `EMBED_PROVIDER=e5 SEARCH_MODE=hybrid`.
 - Chunks are identified by a hash of source name and text, and re-ingesting a source replaces its old chunks. The source is the file name, so two different files with the same name overwrite each other.
 - Chunking is by characters, not by tokens, headings or pages, and page numbers are not stored in the metadata.
 - Scanned PDFs without a text layer give no text (no OCR).
-- No reranking, no hybrid (keyword + vector) search, no streaming of answers.
+- Hybrid search reads every chunk in the index, which suits a small number of documents.
+- No reranking, no streaming of answers.
 - The OpenAI, Anthropic and Ollama code paths were not run against real services; only the Anthropic one is tested, with a fake client.
 - No protection against prompt injection: text inside an uploaded document goes to the LLM as is and can try to override the instructions.
 - No limit on file size: a very large upload is read into memory and indexed whole.
