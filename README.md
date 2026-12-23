@@ -29,8 +29,8 @@ the table shows the held-out test part (29 questions). hit@k is the share of que
 - Its advantage over BM25 alone is not proven for hit@4: +0.10 (95% CI −0.03–0.24). A larger sample is needed.
 - A similarity threshold is a weak filter for questions without an answer: test AUC 0.70, 4 of 7 refused.
 - Questions and labels were drafted with AI and have not been reviewed by a person yet. Method and error analysis (in Russian): [eval/README.md](eval/README.md).
-- The quality of generated answers was not measured. The OpenAI, Anthropic and Ollama providers were not run against real services; the Anthropic path is covered by a test with a fake client.
-- 20 offline tests pass.
+- Preliminary check of answers on dev with a small open model, Qwen2.5-1.5B: it refused 7 of 7 questions without an answer and wrongly refused 1 of 29 where the passage was found. Correctness of the answers has not been reviewed by a person, and test was not used: [eval/README.md](eval/README.md#ответы-llm).
+- 29 tests pass offline; one more runs the real E5 model and is enabled in CI.
 
 The default is the offline hashing vectorizer, which matches words rather than meaning. It is for tests and demos.
 For real use, switch on `e5` and `hybrid` (free, no keys) and a real LLM.
@@ -62,6 +62,20 @@ Providers are chosen with environment variables:
 Other settings (chunk size, overlap, top-k, model names) are listed in `.env.example` and `ragapp/config.py`.
 Use the same embedding provider for ingest and for questions; vectors from different providers cannot be compared.
 
+## Public demo on Streamlit Community Cloud
+
+A visitor asks about 10 ready lessons or uploads a document. Every session has its own in-memory index, nothing is written
+to disk. Without an LLM key the demo works as search only.
+
+1. Open [share.streamlit.io](https://share.streamlit.io), sign in with GitHub, press **Create app**.
+2. Repository `nastkalugi3/rag-pdf-qa`, branch `main`, file `app.py`, Python 3.12 in **Advanced settings**.
+3. Paste the lines of [`.streamlit/secrets.example.toml`](.streamlit/secrets.example.toml) into **Secrets**.
+   The first two are enough for search; answers need the other three with your own key.
+4. Set a spending limit in the account of the LLM provider.
+
+Limits: 10 questions per session and 200 a day for everyone (`MAX_QUESTIONS_PER_SESSION`, `MAX_QUESTIONS_PER_DAY`). On two
+cores the first start took 27 seconds, not counting the model download, with a memory peak of 1.4 GB.
+
 ## Quickstart
 
 ### Local, offline, no keys
@@ -83,7 +97,6 @@ The index is stored in `./chroma_db` (change with `PERSIST_DIR`). It is created 
 ```bash
 cp .env.example .env     # then edit it, and load it into your shell, e.g. set -a; source .env; set +a
 export EMBED_PROVIDER=openai LLM_PROVIDER=openai OPENAI_API_KEY=<your key>
-pip install openai
 python cli.py ingest mydoc.pdf
 python cli.py ask "What is this document about?"
 ```
@@ -99,8 +112,8 @@ docker run -p 8501:8501 rag-pdf-qa
 # real LLM: add -e LLM_PROVIDER=openai -e EMBED_PROVIDER=openai -e OPENAI_API_KEY=<your key>
 ```
 
-The image installs only the offline dependencies. To use OpenAI or Anthropic in Docker, uncomment the provider line in
-`requirements.txt` first. Docker image is built in CI on every push.
+OpenAI works in the image as is. To use Anthropic in Docker, uncomment its line in `requirements.txt` first.
+The image is built in CI on every push.
 
 ## Example
 
@@ -156,9 +169,10 @@ rag-pdf-qa/
 - Scanned PDFs without a text layer give no text (no OCR).
 - Hybrid search reads every chunk in the index, which suits a small number of documents.
 - No reranking, no streaming of answers.
-- The OpenAI, Anthropic and Ollama code paths were not run against real services; only the Anthropic one is tested, with a fake client.
-- No protection against prompt injection: text inside an uploaded document goes to the LLM as is and can try to override the instructions.
-- No limit on file size: a very large upload is read into memory and indexed whole.
+- `LLM_PROVIDER=openai` was run against a local OpenAI-compatible server, not OpenAI itself. Anthropic is covered by a test with a fake client, Ollama was not run.
+- The only protection against prompt injection is a line in the prompt saying that the context is text, not commands. It lowers the risk and guarantees nothing.
+- File size is limited only in the web demo (5 MB and 400 chunks), not in the command line.
+- The daily question limit of the demo lives in memory and resets on restart. Set the hard spending limit in the account of the LLM provider.
 
 ## License
 
