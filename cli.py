@@ -26,6 +26,8 @@ def main():
         print(f"Chunks added: {n} | total in store: {rag.store.count()}")
     else:
         out = rag.ask(args.question)
+        for source in out["sources"]:
+            del source["text"]  # keep the terminal output short
         print(json.dumps(out, ensure_ascii=False, indent=2))
 
 

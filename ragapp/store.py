@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import hashlib
+import uuid
+import weakref
 from typing import List
 
 import chromadb
@@ -19,20 +21,32 @@ def _chunk_id(source: str, text: str) -> str:
 class VectorStore:
     """Persistent cosine-similarity index of text chunks, backed by a ChromaDB collection."""
 
-    def __init__(self, embedder, persist_dir: str = "./chroma_db", collection: str = "docs",
+    def __init__(self, embedder, persist_dir: str | None = "./chroma_db", collection: str = "docs",
                  search_mode: str = "vector"):
-        """Open (or create) the collection in persist_dir; embedder must have embed(list[str])."""
+        """Open (or create) the collection in persist_dir; embedder must have embed(list[str]).
+
+        With persist_dir=None the index lives in memory, is private to this object and is
+        deleted together with it.
+        """
         if search_mode not in {"vector", "hybrid"}:
             raise ValueError(f"Unknown search mode: {search_mode}")
         self.embedder = embedder
         self.search_mode = search_mode
-        self._client = chromadb.PersistentClient(
-            path=persist_dir, settings=Settings(anonymized_telemetry=False)
-        )
+        settings = Settings(anonymized_telemetry=False)
+        if persist_dir is None:
+            # In-memory clients of one process share their data, so a unique name is what keeps
+            # the documents of one visitor away from another.
+            self._client = chromadb.EphemeralClient(settings=settings)
+            collection = f"tmp-{uuid.uuid4().hex}"
+        else:
+            self._client = chromadb.PersistentClient(path=persist_dir, settings=settings)
         # We compute embeddings ourselves, so Chroma is used as a plain vector store.
         self._col = self._client.get_or_create_collection(
             name=collection, metadata={"hnsw:space": "cosine"}
         )
+
+        if persist_dir is None:
+            weakref.finalize(self, self._client.delete_collection, collection)
 
     def add(self, chunks: List[str], source: str) -> int:
         """Index chunks of one document, replacing anything stored earlier under the same source.

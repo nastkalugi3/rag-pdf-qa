@@ -7,8 +7,11 @@ requests>=2.32,<3
 # word search for SEARCH_MODE=hybrid
 rank-bm25>=0.2.2,<0.3
 snowballstemmer>=3.0,<4
-# model download for EMBED_PROVIDER=e5 (onnxruntime and tokenizers come with chromadb)
+# EMBED_PROVIDER=e5
 huggingface_hub>=1.0,<3
+onnxruntime>=1.20,<2
+tokenizers>=0.21,<1  # 1.0 removed enable_truncation and enable_padding
+# LLM_PROVIDER=openai and any service with an OpenAI-compatible API
+openai>=2,<4
 # --- optional LLM providers (uncomment the one you need) ---
-# openai>=1.59
 # anthropic>=0.42
