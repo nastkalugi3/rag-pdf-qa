@@ -74,7 +74,7 @@ to disk. Without an LLM key the demo works as search only.
 4. Set a spending limit in the account of the LLM provider.
 
 Limits: 10 questions per session and 200 a day for everyone (`MAX_QUESTIONS_PER_SESSION`, `MAX_QUESTIONS_PER_DAY`). On two
-cores the first start took 27 seconds, not counting the model download, with a memory peak of 1.4 GB.
+cores the first start took 17 seconds, not counting the model download. The app then holds 1.0 GB of memory (peak 1.3 GB).
 
 ## Quickstart
 
