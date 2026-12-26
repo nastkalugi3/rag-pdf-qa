@@ -55,7 +55,7 @@ class E5Embedder:
     REPO = "intfloat/multilingual-e5-small"
     REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"  # pinned so results are repeatable
 
-    def __init__(self, batch_size: int = 16):
+    def __init__(self, batch_size: int = 1):
         import onnxruntime as ort
         from huggingface_hub import hf_hub_download
         from tokenizers import Tokenizer
@@ -68,8 +68,12 @@ class E5Embedder:
         self._tok = Tokenizer.from_file(fetch("tokenizer.json"))
         self._tok.enable_truncation(512)
         self._tok.enable_padding(pad_id=1, pad_token="<pad>")
+        # One text at a time and no memory arena: on a CPU a batch is not faster, and the arena
+        # keeps the buffers of the largest batch forever. The vectors are the same.
+        options = ort.SessionOptions()
+        options.enable_cpu_mem_arena = False
         self._session = ort.InferenceSession(
-            fetch("onnx/model.onnx"), providers=["CPUExecutionProvider"]
+            fetch("onnx/model.onnx"), options, providers=["CPUExecutionProvider"]
         )
         self._inputs = {i.name for i in self._session.get_inputs()}
 
