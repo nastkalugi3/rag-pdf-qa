@@ -1,5 +1,7 @@
 # RAG PDF Q&A
 
+![Don't scroll. Just ask.](docs/cover.png)
+
 Ask questions about PDF documents and get an answer with the passages it came from. The document is split
 into chunks, the chunks are embedded and stored in ChromaDB, and the closest ones are passed to an LLM as context.
 
