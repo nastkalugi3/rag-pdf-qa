@@ -2,6 +2,9 @@
 
 ![Don't scroll. Just ask.](docs/cover.png)
 
+**[Open the live demo](https://nastkalugi3-rag-pdf.streamlit.app)**: search in 10 lessons or in your own PDF, no sign-in. The page is in Russian and shows
+the passages it finds; answers from an LLM are not connected there. If the app is asleep, press the button to wake it.
+
 Ask questions about PDF documents and get an answer with the passages it came from. The document is split
 into chunks, the chunks are embedded and stored in ChromaDB, and the closest ones are passed to an LLM as context.
 
@@ -66,7 +69,7 @@ Use the same embedding provider for ingest and for questions; vectors from diffe
 
 ## Public demo on Streamlit Community Cloud
 
-A visitor asks about 10 ready lessons or uploads a document. Every session has its own in-memory index, nothing is written
+Live at [nastkalugi3-rag-pdf.streamlit.app](https://nastkalugi3-rag-pdf.streamlit.app). A visitor asks about 10 ready lessons or uploads a document. Every session has its own in-memory index, nothing is written
 to disk. Without an LLM key the demo works as search only.
 
 1. Open [share.streamlit.io](https://share.streamlit.io), sign in with GitHub, press **Create app**.
